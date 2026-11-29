@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+.DS_Store
+# raw 16-bit renders of the schemes (~2 GB); the finished JPGs and the site are committed
+renders/out_schemes/*/raw/
+renders/out_schemes/logs/
+renders/out_schemes/*.log

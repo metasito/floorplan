@@ -219,6 +219,59 @@ def glass_clear():
     return m
 
 
+def porcelain(name, hexc, w=60.0, h=120.0, grout=None, var=0.025, rough=0.28):
+    """Large-format rectified porcelain: stack-bonded w x h cm slabs (h is the vertical size), an
+    almost even tone with a faint stone-like cloud, a thin grout close to the tile colour, satin."""
+    m, nt, out = new_mat(name)
+    n, l = nt.nodes, nt.links
+    b = n.new("ShaderNodeBsdfPrincipled")
+    tc = n.new("ShaderNodeTexCoord")
+    br = n.new("ShaderNodeTexBrick")
+    br.offset = 0.0
+    br.squash = 1.0
+    br.inputs["Scale"].default_value = 1.0
+    br.inputs["Brick Width"].default_value = w / 100
+    br.inputs["Row Height"].default_value = h / 100
+    br.inputs["Mortar Size"].default_value = 0.0022
+    br.inputs["Mortar Smooth"].default_value = 0.0
+    br.inputs["Bias"].default_value = 0.0
+    base = srgb(hexc)
+    if grout is None:
+        lum = sum(base) / 3
+        grout_rgb = [min(1, c * 0.8 + 0.08) if lum < 0.25 else c * 0.66 for c in base]
+    else:
+        grout_rgb = srgb(grout)
+    br.inputs["Color1"].default_value = (*[c * (1 - var) for c in base], 1)
+    br.inputs["Color2"].default_value = (*[min(1, c * (1 + var)) for c in base], 1)
+    br.inputs["Mortar"].default_value = (*grout_rgb, 1)
+    l.new(tc.outputs["UV"], br.inputs["Vector"])
+    nz = n.new("ShaderNodeTexNoise")          # a soft cloud, like a stone-look glaze
+    nz.inputs["Scale"].default_value = 3.5
+    nz.inputs["Detail"].default_value = 6
+    nz.inputs["Roughness"].default_value = 0.55
+    l.new(tc.outputs["UV"], nz.inputs["Vector"])
+    mixc = n.new("ShaderNodeMix")
+    mixc.data_type = "RGBA"
+    mixc.blend_type = "OVERLAY"
+    mixc.inputs["Factor"].default_value = 0.10
+    l.new(br.outputs["Color"], mixc.inputs["A"])
+    l.new(nz.outputs["Color"], mixc.inputs["B"])
+    l.new(mixc.outputs["Result"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Coat Weight"].default_value = 0.15
+    inv = n.new("ShaderNodeMath")             # only the grout is recessed; the faces are flat
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 1.0
+    l.new(br.outputs["Fac"], inv.inputs[1])
+    bump = n.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.6
+    bump.inputs["Distance"].default_value = 0.003
+    l.new(inv.outputs[0], bump.inputs["Height"])
+    l.new(bump.outputs[0], b.inputs["Normal"])
+    l.new(b.outputs[0], out.inputs[0])
+    return m
+
+
 def zellige(name, hexc, size=10.0, grout="#d9d2c6", var=0.12, rough=0.12):
     """Handmade glazed tiles: stack-bonded squares, each a slightly different tone, glossy and
     a little wavy, with a fine pale grout. size in cm."""

@@ -1,7 +1,8 @@
 """Export everything the browser editor needs as GLB: the shell, the kitchen in every upper/handle
 combination, curtains per window, and one model per item kind and variant.
 
-Usage: blender -b --factory-startup --disable-autoexec --python export_web.py -- <out_dir>
+Usage: blender -b --factory-startup --disable-autoexec --python export_web.py -- <out_dir> [kind ...]
+With kinds named, only those item models are exported and merged into the existing manifest.
 
 Materials are placeholders named for their role ("wall:living", "slot:fabric", "kitchen:fronts"),
 so the editor can recolour them live from the configuration. Scanned models keep their own
@@ -19,7 +20,9 @@ import configured as C  # noqa: E402
 import design as D  # noqa: E402
 from catalog import DEFAULT_FINISHES, HANDLES, KINDS, UPPERS  # noqa: E402
 
-OUT = Path(sys.argv[sys.argv.index("--") + 1:][0]).resolve()
+ARGS = sys.argv[sys.argv.index("--") + 1:]
+OUT = Path(ARGS[0]).resolve()
+ONLY = set(ARGS[1:])
 (OUT / "models").mkdir(parents=True, exist_ok=True)
 scene = bpy.context.scene
 
@@ -67,17 +70,26 @@ def export(name):
 
 
 manifest = {"shell": None, "kitchen": {}, "curtains": {}, "items": {}, "ref_size": REF_SIZE, "ref_z": REF_Z}
+if ONLY:
+    manifest = json.loads((OUT / "manifest.json").read_text())
 fin = json.loads(json.dumps(DEFAULT_FINISHES))
 clear()
 
 # shell and fixed parts
 m = C.Mats(fin, export=True)
+if ONLY:
+    UPPERS, HANDLES, CURTAINS = [], [], {}
+else:
+    CURTAINS = C.CURTAINS
 C.build_shell(m)
 D.storage(m)
 C.bathrooms_fixed(m)
 C.fixed_lights(m)
 shrink_images()
-manifest["shell"] = export("shell")
+if ONLY:
+    clear()
+else:
+    manifest["shell"] = export("shell")
 
 # kitchen in every combination of uppers and handles
 for u in UPPERS:
@@ -89,7 +101,7 @@ for u in UPPERS:
         manifest["kitchen"][f"{u}|{h}"] = export(f"kitchen__{UPPERS.index(u)}_{HANDLES.index(h)}")
 
 # curtains, one file per window
-for w in C.CURTAINS:
+for w in CURTAINS:
     f = json.loads(json.dumps(fin))
     for k in f["curtains"]:
         f["curtains"][k]["on"] = k == w
@@ -100,6 +112,8 @@ for w in C.CURTAINS:
 # items
 m = C.Mats(fin, export=True)
 for kind, spec in KINDS.items():
+    if ONLY and kind not in ONLY:
+        continue
     manifest["items"][kind] = {}
     for i, variant in enumerate(spec["variants"]):
         it = {"id": f"x{kind}{i}", "kind": kind, "variant": variant, "x": 0, "y": 0, "rot": 0,

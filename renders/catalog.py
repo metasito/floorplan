@@ -111,6 +111,12 @@ KINDS = {
                        slots={"metal": ("metal", "brushed brass"), "towel": ("fabric", "#e9e1d3")}),
     "tall_cupboard": dict(label="Tall cupboard (boiler, washer)", cat="Bathroom", variants={"60x60": 60},
                           slots={"wood": ("wood", "light oak")}),
+    "kitchen_island": dict(label="Kitchen island", cat="Kitchen",
+                           variants={"120x65": (120, 65, 0), "160x90 with seating": (160, 90, 28),
+                                     "200x95 with seating": (200, 95, 30)},
+                           slots={"panel": ("wood", "light oak")}),
+    "bar_stool": dict(label="Counter stool", cat="Kitchen", variants={"oak": "oak", "upholstered": "uph"},
+                      slots={"wood": ("wood", "light oak"), "seat": ("fabric", "#c9b8a0")}),
     "bistro_set": dict(label="Bistro table and chairs", cat="Outdoor", variants={"folding wood": "set"}),
     "bistro_table": dict(label="Bistro table", cat="Outdoor", variants={"round 56": 28},
                          slots={"wood": ("wood", "light oak")}),
@@ -120,12 +126,15 @@ KINDS = {
     "lounger": dict(label="Lounger", cat="Outdoor", variants={"115": 115},
                     slots={"wood": ("wood", "light oak"), "cushion": ("fabric", "#d9ccb6")}),
 }
-CATEGORIES = ["Living", "Dining", "Lighting", "Textiles", "Decor", "Plants", "Bedroom", "Storage", "Hall",
+CATEGORIES = ["Living", "Kitchen", "Dining", "Lighting", "Textiles", "Decor", "Plants", "Bedroom", "Storage", "Hall",
               "Bathroom", "Outdoor"]
 
 FLOORS = ["light oak", "natural oak", "oak herringbone", "light terrazzo", "polished concrete"]
 WORKTOPS = ["oak", "white quartz", "terrazzo", "concrete"]
 BATH_FLOORS = ["terrazzo", "stone", "light tile"]
+# wall tile formats: kind, width and height in cm (height is the vertical size on the wall)
+TILE_FORMATS = {"zellige 10x10": ("zellige", 10, 10), "porcelain 60x120": ("porcelain", 60, 120),
+                "porcelain 30x60": ("porcelain", 60, 30), "porcelain 60x60": ("porcelain", 60, 60)}
 BALCONY_FLOORS = ["terracotta", "grey stone", "wood decking"]
 UPPERS = ["cupboards and shelves", "cupboards", "open shelves", "none"]
 HANDLES = ["brass knobs", "black bars", "oak knobs", "handleless"]
@@ -141,8 +150,8 @@ DEFAULT_FINISHES = {
     "frames": "#3c3f42",
     "kitchen": {"fronts": "#8f9a85", "uppers": "cupboards and shelves", "upper_color": "#ebe5da",
                 "worktop": "oak", "splash": "#ece4d6", "handles": "brass knobs"},
-    "bath1": {"tiles": "#ddd0bd", "floor": "terrazzo", "fittings": "brushed brass"},
-    "bath2": {"tiles": "#a3ae96", "floor": "terrazzo", "fittings": "brushed brass"},
+    "bath1": {"tiles": "#ddd0bd", "format": "zellige 10x10", "floor": "terrazzo", "fittings": "brushed brass"},
+    "bath2": {"tiles": "#a3ae96", "format": "zellige 10x10", "floor": "terrazzo", "fittings": "brushed brass"},
     "balconies": "terracotta",
     "curtains": {"W1": {"on": True, "style": "sheer", "color": "#eee6d8"},
                  "W2": {"on": True, "style": "sheer", "color": "#eee6d8"},
@@ -297,6 +306,7 @@ def catalog_json():
     return {"kinds": kinds, "categories": CATEGORIES, "woods": WOODS, "metals": METALS,
             "palettes": {"fabric": FABRICS, "paint": PAINTS, "tile": TILES}, "floors": FLOORS,
             "worktops": WORKTOPS, "bath_floors": BATH_FLOORS, "balcony_floors": BALCONY_FLOORS,
+            "tile_formats": TILE_FORMATS,
             "uppers": UPPERS, "handles": HANDLES, "moods": MOODS}
 
 

@@ -316,6 +316,11 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True)
     if a.cam:
         a.views = [custom_view(json.loads(a.cam.read_text()))]
+    cfg = json.loads(a.config.read_text()) if a.config else None
+    for nm, o in (cfg or {}).get("cams", {}).items():     # a layout can move a view whose spot it fills
+        if isinstance(o, list):                           # [x, y]: the same view from another spot
+            o = {"cam": [*o, ALL[nm]["cam"][2]]}
+        ALL[nm].update({k: tuple(v) if isinstance(v, list) else v for k, v in o.items()})
     keys = {(ALL[nm]["mood"], ALL[nm].get("cut"), ALL[nm].get("outside", False)) for nm in a.views}
     if len(keys) > 1:
         sys.exit(f"views must share mood, cut and inside/outside in one process: {keys}")
@@ -327,7 +332,7 @@ def main():
     import design
     if a.config:
         import configured
-        configured.build_from_config(json.loads(a.config.read_text()))
+        configured.build_from_config(cfg)
     else:
         design.build()
     world(mood)

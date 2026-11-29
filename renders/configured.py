@@ -15,7 +15,7 @@ from mathutils import Matrix
 
 import design as D
 import kit
-from catalog import KINDS, METALS, WOODS
+from catalog import KINDS, METALS, TILE_FORMATS, WOODS
 from kit import DOOR_H, H, HEAD, SC, P, ball, box, boxes, color, cube_uv, curtain, cyl, group, link, soft, tube
 
 GEN = D.GEN
@@ -51,7 +51,7 @@ class Mats(D.M):
         self.frame = color("window frames", D.srgb(fin["frames"]), 0.45, 0.3)
         self.handle = self.metal(fin["door_handles"])
         self.floor = self.floor_mat(fin["floor"])
-        self.tiles = {b: D.zellige(f"tiles {b}", fin[b]["tiles"], 10) for b in ("bath1", "bath2")}
+        self.tiles = {b: self.tile_mat(b, fin[b]) for b in ("bath1", "bath2")}
         self.bath_floors = {b: self.bath_floor_mat(fin[b]["floor"]) for b in ("bath1", "bath2")}
         self.fittings = {b: self.metal(fin[b]["fittings"]) for b in ("bath1", "bath2")}
         self.terracotta = self.balcony_mat(fin["balconies"])
@@ -90,6 +90,12 @@ class Mats(D.M):
                 "polished concrete": lambda: D.pbr("concrete floor", "smooth_concrete_floor", sat=0.4, val=1.25,
                                                    rough_mul=0.6)}[name]()
 
+    def tile_mat(self, room, f):
+        kind, w, h = TILE_FORMATS[f.get("format", "zellige 10x10")]
+        if kind == "porcelain":
+            return D.porcelain(f"tiles {room}", f["tiles"], w, h)
+        return D.zellige(f"tiles {room}", f["tiles"], w)
+
     def bath_floor_mat(self, name):
         return {"terrazzo": lambda: self.bath_floor,
                 "stone": lambda: D.pbr("stone floor", "large_grey_tiles", sat=0.35, val=1.3, tint=D.srgb("#efe6d8")),
@@ -121,7 +127,8 @@ class Mats(D.M):
             if name == "smoked oak":
                 return self.oak_dark
             if name == "walnut":
-                return D.pbr("walnut", "american_walnut_veneer", tile=1.0, sat=0.8, val=1.0)
+                # the american walnut scan is nearly grey; the smoked walnut scan, darkened, reads as walnut
+                return D.pbr("walnut", "smoked_walnut_veneer", tile=1.0, sat=1.35, val=0.58)
             return color(f"{name} lacquer", D.srgb(WOODS[name]), 0.45)
         return self._get(("wood", name), make)
 
@@ -747,6 +754,64 @@ def b_tall(m, it):
     box("utility top", -30, -30, 236, 30, 30.8, H, m.room_walls.get(it.get("room"), m.wall))
 
 
+def b_island(m, it):
+    """A freestanding island in the kitchen's own fronts, worktop and handles. Cabinets face down the
+    sheet (the cook's side); a seating variant overhangs the worktop on the back for counter stools,
+    with a panel in the item's own finish under the overhang."""
+    w, d, over = vdata(it)
+    zt = 92
+    y0, y1 = -d / 2, d / 2                  # worktop
+    cy0 = y0 + over                         # carcass back face
+    box("island plinth", -w / 2 + 6, cy0 + 6, 0, w / 2 - 6, y1 - 6, 10, m.black)
+    box("island carcass", -w / 2, cy0, 10, w / 2, y1 - 2, 88, m.carcass)
+    ends = [(-w / 2 - 1.9, cy0, 0, -w / 2, y1, 88), (w / 2, cy0, 0, w / 2 + 1.9, y1, 88)]
+    boxes("island ends", ends, m.sage_front, 0.1)
+    box("island back", -w / 2, cy0 - 1.9, 0, w / 2, cy0, 88, m.slot(it, "panel"), 0.1)
+    n = max(2, round(w / 60))
+    fronts, pulls = [], []
+    for i in range(n):
+        a = -w / 2 + i * w / n
+        b = a + w / n
+        if i == 0:                          # a drawer stack at the end
+            for za, zb in ((10, 32), (32, 60), (60, 88)):
+                fronts.append((a + 0.2, y1 - 2, za + 0.2, b - 0.2, y1 - 0.1, zb - 0.2))
+                pulls.append(((a + b) / 2, zb - 6, "h"))
+        else:
+            fronts.append((a + 0.2, y1 - 2, 10.2, b - 0.2, y1 - 0.1, 87.8))
+            pulls.append((a + 5 if i % 2 else b - 5, 80, "v"))
+    boxes("island fronts", fronts, m.sage_front, 0.1)
+    style = m.fin["kitchen"]["handles"] if not m.export else "brass knobs"
+    for x, z, o in pulls:
+        if style == "handleless":
+            break
+        if style in ("brass knobs", "oak knobs"):
+            ball("knob", x, y1 + 1.5, z, 1.6, m.k_handle)
+        elif o == "h":
+            box("bar", x - 9, y1, z - 0.6, x + 9, y1 + 2.4, z + 0.6, m.k_handle, 0.3)
+        else:
+            box("bar", x - 0.6, y1, z - 9, x + 0.6, y1 + 2.4, z + 9, m.k_handle, 0.3)
+    box("island worktop", -w / 2 - 2, y0, 88, w / 2 + 2, y1 + 1, zt, m.worktop, 0.2)
+
+
+def b_bar_stool(m, it):
+    """A counter stool, 65 cm seat for a 92 cm worktop."""
+    wd = m.slot(it, "wood")
+    zs = 65
+    for x, y in ((-15, -15), (15, -15), (-15, 15), (15, 15)):
+        tube("stool leg", [(x, y, 0), (x * 0.7, y * 0.7, zs - 2)], 1.4, wd)
+    box("stool foot rail", -13.5, 12.5, 22, 13.5, 14.5, 24, wd, 0.5)
+    box("stool foot rail", -13.5, -14.5, 22, 13.5, -12.5, 24, wd, 0.5)
+    if vdata(it) == "oak":
+        D.disc("stool seat", 0, 0, zs - 3, zs, 18, 18, wd, 40, 0.6)
+    else:
+        D.disc("stool seat base", 0, 0, zs - 3, zs, 18, 18, wd, 40, 0.4)
+        soft(group("stool cushion", 0, 0, "s", zs), "cushion", (0, 0, 3), (34, 34, 6), m.slot(it, "seat"),
+             puff=0.12, edge=3)
+        for x in (-12, 12):
+            tube("stool back post", [(x * 0.7 * 15 / 12, -10.5, zs - 2), (x, -15, zs + 22)], 1.1, wd)
+        box("stool back", -14, -17, zs + 14, 14, -14, zs + 24, wd, 1.0)
+
+
 def b_bistro_table(m, it):
     r = vdata(it)
     wd = m.slot(it, "wood")
@@ -781,7 +846,7 @@ BUILDERS = {
     "dining_table": b_dining_table, "dining_chair": b_chair, "bed": b_bed, "nightstand": b_nightstand,
     "wardrobe": b_wardrobe, "dresser": b_dresser, "desk": b_desk, "wall_shelf": b_shelf, "desk_lamp": b_desk_lamp,
     "hall_bench": b_hall_bench, "hook_rail": b_hooks, "wc": b_wc, "cistern_wall": b_cistern, "vanity": b_vanity,
-    "towel_rail": b_towel_rail, "tall_cupboard": b_tall,
+    "towel_rail": b_towel_rail, "tall_cupboard": b_tall, "kitchen_island": b_island, "bar_stool": b_bar_stool,
     "bistro_set": lambda m, it: D.plant("outdoor_table_chair_set_01", 0, 0, 0, h=size(it, (0, 86))[1]),
     "bistro_table": b_bistro_table, "stool": lambda m, it: D.plant("folding_wooden_stool", 0, 0, 0, h=45),
     "outdoor_bench": b_outdoor_bench, "lounger": b_lounger,

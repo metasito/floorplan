@@ -200,6 +200,15 @@
   },
   "lounger": {
    "115": "lounger__0.glb"
+  },
+  "kitchen_island": {
+   "120x65": "kitchen_island__0.glb",
+   "160x90 with seating": "kitchen_island__1.glb",
+   "200x95 with seating": "kitchen_island__2.glb"
+  },
+  "bar_stool": {
+   "oak": "bar_stool__0.glb",
+   "upholstered": "bar_stool__1.glb"
   }
  },
  "ref_size": {

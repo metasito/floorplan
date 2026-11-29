@@ -117,27 +117,28 @@ function picTex(name) {      // an image laid once over a model exported at the 
   return texCache.get(key);
 }
 const zelCache = new Map();
-function zellige(hex, sizeCm) {
-  const key = `${hex}|${sizeCm}`;
+// Tiles as a canvas texture: handmade zellige (each tile a different tone, pale grout) or large
+// rectified porcelain (even tone, thin grout a shade darker). w and h in cm, h vertical on walls.
+function zellige(hex, w, h = w, porcelain = false) {
+  const key = `${hex}|${w}|${h}|${porcelain}`;
   if (zelCache.has(key)) return zelCache.get(key);
-  const n = 8, px = 512, c = document.createElement('canvas');
+  const n = porcelain ? 4 : 8, px = 512, c = document.createElement('canvas');
   c.width = c.height = px;
   const g = c.getContext('2d');
-  g.fillStyle = '#ddd6cb';
-  g.fillRect(0, 0, px, px);
   const base = new THREE.Color(hex);
+  g.fillStyle = porcelain ? `#${base.clone().multiplyScalar(0.72).getHexString()}` : '#ddd6cb';
+  g.fillRect(0, 0, px, px);
   let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const step = px / n, gap = 2;
+  const step = px / n, gap = porcelain ? 1 : 2;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    const col = base.clone().multiplyScalar(0.9 + rnd() * 0.16);
+    const col = base.clone().multiplyScalar(porcelain ? 0.98 + rnd() * 0.04 : 0.9 + rnd() * 0.16);
     g.fillStyle = `#${col.getHexString()}`;
     g.fillRect(i * step + gap, j * step + gap, step - 2 * gap, step - 2 * gap);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  const m = (n * sizeCm) / 100;
-  t.repeat.set(1 / m, 1 / m);
+  t.repeat.set(100 / (n * w), 100 / (n * h));
   t.colorSpace = THREE.SRGBColorSpace;
   zelCache.set(key, t);
   return t;
@@ -205,7 +206,11 @@ function updateRole(n, m) {
   else if (n === 'door_handles') setMetal(m, f.door_handles);
   else if (n === 'facade') setPaint(m, '#e9e4da');
   else if (kind === 'fittings') setMetal(m, f[arg].fittings);
-  else if (kind === 'tiles') { m.map = zellige(f[arg].tiles, 10); m.color.set('#ffffff'); m.roughness = 0.25; m.clearcoat = 0.4; }
+  else if (kind === 'tiles') {
+    const [tk, w, h] = CAT.tile_formats[f[arg].format || 'zellige 10x10'];
+    m.map = zellige(f[arg].tiles, w, h, tk === 'porcelain'); m.color.set('#ffffff');
+    m.roughness = tk === 'porcelain' ? 0.32 : 0.25; m.clearcoat = tk === 'porcelain' ? 0.15 : 0.4;
+  }
   else if (kind === 'bathfloor') texMat(m, BATH_FLOORS[f[arg].floor], '#ffffff');
   else if (n === 'floor:main') { const [t, tint, rot] = FLOORS[f.floor]; texMat(m, t, tint, rot); m.roughness = 0.6; }
   else if (n === 'floor:balcony') texMat(m, BALCONY[f.balconies], '#ffffff');
@@ -793,6 +798,8 @@ function buildFinishes() {
   for (const [b, name] of [['bath1', 'En-suite'], ['bath2', 'Bathroom two']]) {
     tab.append(group(name, false,
       field('Wall tiles', colorPicker(f[b].tiles, CAT.palettes.tile, set(v => { f[b].tiles = v; }))),
+      field('Tile format', select_(Object.keys(CAT.tile_formats), f[b].format || 'zellige 10x10',
+        set(v => { f[b].format = v; }))),
       field('Floor', select_(CAT.bath_floors, f[b].floor, set(v => { f[b].floor = v; }))),
       field('Taps and shower', select_(Object.keys(CAT.metals), f[b].fittings, set(v => { f[b].fittings = v; })))));
   }
